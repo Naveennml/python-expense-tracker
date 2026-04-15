@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+<div class="full-analytics-page">
+    <!-- Compact Header -->
+    <div class="analytics-header-compact">
+        <h1 class="analytics-title-compact">Expense Analytics</h1>
+        <div class="month-selector-compact">
+            <form method="GET" action="{{ url_for('analytics') }}">
+                <select class="form-select form-select-sm" id="month" name="month" onchange="this.form.submit()">
+                    {% for month in available_months %}
+                    <option value="{{ month }}" {% if month == selected_month %}selected{% endif %}>
+                        {{ month }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+    </div>
+
+    {% if selected_month %}
+    <!-- Summary Cards - Ultra Compact -->
+    <div class="summary-cards-compact">
+        <div class="summary-card-compact month-summary-compact">
+            <div class="summary-value-compact">₹{{ "%.0f"|format(month_total) }}</div>
+            <div class="summary-label-compact">{{ selected_month }}</div>
+        </div>
+        <div class="summary-card-compact total-summary-compact">
+            <div class="summary-value-compact">₹{{ "%.0f"|format(overall_total) }}</div>
+            <div class="summary-label-compact">All Time</div>
+        </div>
+    </div>
+
+    <!-- Main Content Grid - 3 Column Layout -->
+    <div class="analytics-content-grid">
+        <!-- All Expenses List - Compact -->
+        <div class="content-section expenses-full-section">
+            <h6 class="section-title-compact"><i class="fas fa-list me-1"></i>All Expenses ({{ month_expenses|length }})</h6>
+            <div class="expenses-full-list">
+                {% if month_expenses %}
+                {% for expense in month_expenses %}
+                <div class="expense-row-compact">
+                    <span class="expense-date-compact">{{ expense.date.strftime('%d/%m') }}</span>
+                    <span class="expense-category-compact">{{ expense.category }}</span>
+                    <span class="expense-desc-compact">{{ expense.description or '-' }}</span>
+                    <span class="expense-amount-compact">₹{{ "%.0f"|format(expense.amount) }}</span>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="no-data-compact">No expenses found</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Category Chart - Compact -->
+        <div class="content-section chart-compact-section">
+            <h6 class="section-title-compact"><i class="fas fa-chart-pie me-1"></i>Category Breakdown</h6>
+            <div class="chart-container-ultra-compact">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <!-- All Categories - Detailed -->
+        <div class="content-section categories-full-section">
+            <h6 class="section-title-compact"><i class="fas fa-tags me-1"></i>All Categories ({{ categories|length }})</h6>
+            <div class="categories-full-list">
+                {% if categories %}
+                {% for category in categories %}
+                <div class="category-full-item">
+                    <div class="category-full-header">
+                        <span class="category-name-full">{{ category[0] }}</span>
+                        <span class="category-amount-full">₹{{ "%.0f"|format(category[1]) }}</span>
+                    </div>
+                    <div class="category-full-bar">
+                        <div class="category-full-fill" style="width: {{ "%.0f"|format((category[1] / month_total) * 100) }}%"></div>
+                    </div>
+                    <div class="category-full-percentage">{{ "%.1f"|format((category[1] / month_total) * 100) }}%</div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="no-data-compact">No categories found</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <div class="no-data-full-page">
+        <div class="no-data-icon-full">📊</div>
+        <h4>No expenses found</h4>
+        <p class="mb-0">Add some expenses to see detailed analytics!</p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+{% if categories %}
+    // Ultra Compact Category Chart
+    const categoryData = {
+        labels: {{ categories | map(attribute=0) | list | tojson }},
+        datasets: [{
+            data: {{ categories | map(attribute=1) | list | tojson }},
+            backgroundColor: [
+                '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F'
+            ].slice(0, {{ categories | length }}),
+            borderColor: [
+                '#FF4757', '#26A69A', '#2196F3', '#4CAF50', '#FFC107', '#9C27B0', '#009688', '#FF9800'
+            ].slice(0, {{ categories | length }}),
+            borderWidth: 1,
+            hoverBorderWidth: 2,
+            hoverBorderColor: '#fff',
+            hoverOffset: 4
+        }]
+    };
+
+    const ctx = document.getElementById('categoryChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: categoryData,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 5,
+                        usePointStyle: true,
+                        font: {
+                            size: 9,
+                            weight: '500',
+                            family: 'Poppins'
+                        }
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(0,0,0,0.8)',
+                    titleColor: '#fff',
+                    bodyColor: '#fff',
+                    cornerRadius: 6,
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.label || '';
+                            const value = context.parsed;
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = ((value / total) * 100).toFixed(1);
+                            return label + ': ₹' + value.toFixed(2) + ' (' + percentage + '%)';
+                        }
+                    }
+                }
+            },
+            animation: {
+                animateScale: true,
+                animateRotate: true,
+                duration: 1200,
+                easing: 'easeInOutQuart'
+            }
+        }
+    });
+{% endif %}
+</script>
+{% endblock %}
